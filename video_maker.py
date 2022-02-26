@@ -4,7 +4,6 @@ import logging
 import re
 import subprocess
 import time
-import traceback
 from pathlib import Path
 from typing import List, Optional
 
@@ -18,6 +17,7 @@ class Context:
         "toanchucphapsu": crawl_toanchucphapsu,
         "toanchucphapsudiban": crawl_toanchucphapsudiban
     }
+
     def __init__(self, base_dir: str):
         # Constants
         self.atempo = 1.2
@@ -56,8 +56,8 @@ class Context:
 
     def cleanup(self):
         for file in self.garbage:
-                if file.exists():
-                    file.unlink()
+            if file.exists():
+                file.unlink()
         self.garbage.clear()
 
 
@@ -121,6 +121,7 @@ def tts(ctx: Context, in_file: str, out_file: str) -> int:
             continue
         audio_file = create_file_name(ctx, str(ctx.audio_dir), ctx.audio_ext)
         audio_data = gTTS(sentence, lang="vi")
+        audio_data.GOOGLE_TTS_MAX_CHARS = 200
         time.sleep(1)
         try:
             audio_data.save(audio_file)
@@ -195,17 +196,6 @@ def create_file_name(ctx: Context, parent_dir: str, file_ext: str) -> str:
     file_path = Path(parent_dir).joinpath(file_name)
     ctx.garbage.append(file_path)
     return str(file_path)
-
-
-def g_tts(in_text: str, out_file: str) -> bool:
-    text_data = normalize_text(in_text)
-    if len(text_data) == 0:
-        return False
-    audio_data = gTTS(text_data, lang='vi')
-    try:
-        audio_data.save(out_file)
-    except Exception as e:
-        logging.error(f"Error '{e}' when try to tts '{in_text}' and save to '{out_file}'. Skip to next")
 
 
 def parse_arguments():

@@ -1,6 +1,4 @@
-pyttsx3==2.90
-gtts==2.2.2
-beautifulsoup4==4.9.3
-lxml==4.6.3
-requests==2.25.1
-selenium==4.0.0
+requests==2.27.1
+selenium==4.1.2
+gTTS==2.2.3
+beautifulsoup4==4.10.0

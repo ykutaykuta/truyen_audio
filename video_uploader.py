@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 from time import sleep
 
+import chromedriver_autoinstaller
 from selenium import webdriver
 from selenium.common.exceptions import NoSuchElementException, ElementNotInteractableException
 from selenium.webdriver.common.by import By
@@ -13,7 +14,6 @@ from selenium.webdriver.remote.webdriver import WebDriver
 from selenium.webdriver.remote.webelement import WebElement
 from selenium.webdriver.support import expected_conditions as ec
 from selenium.webdriver.support.ui import WebDriverWait
-import chromedriver_autoinstaller
 
 import loggin
 
@@ -37,11 +37,9 @@ class Context:
         with open(str(self.config_file), "r", encoding="utf-8") as f:
             self.cfg = json.loads(f.read())
 
-
     def save_config(self):
         with open(str(self.config_file), "w", encoding="utf-8") as f:
             f.write(json.dumps(self.cfg, indent=4))
-
 
     def cleanup(self):
         # remove redundant file
