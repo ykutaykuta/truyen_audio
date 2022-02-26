@@ -1,0 +1,28 @@
+{
+    "manga": "toanchucphapsudiban",
+    "begin": 41,
+    "end": 45,
+    "final_video": "D:\\others\\toanchucphapsudiban\\audio\\41-45.mp4",
+    "title_file": "D:\\others\\toanchucphapsudiban\\text\\titles.txt",
+    "log_file": "D:\\others\\toanchucphapsudiban\\log.log",
+    "text_files": [
+        "D:\\others\\toanchucphapsudiban\\text\\41.txt",
+        "D:\\others\\toanchucphapsudiban\\text\\42.txt",
+        "D:\\others\\toanchucphapsudiban\\text\\43.txt",
+        "D:\\others\\toanchucphapsudiban\\text\\44.txt",
+        "D:\\others\\toanchucphapsudiban\\text\\45.txt"
+    ],
+    "audio_files": [
+        "D:\\others\\toanchucphapsudiban\\audio\\41.mp3",
+        "D:\\others\\toanchucphapsudiban\\audio\\42.mp3",
+        "D:\\others\\toanchucphapsudiban\\audio\\43.mp3",
+        "D:\\others\\toanchucphapsudiban\\audio\\44.mp3",
+        "D:\\others\\toanchucphapsudiban\\audio\\45.mp3"
+    ],
+    "template_title": "Truy\u1ec7n audio: To\u00e0n ch\u1ee9c ph\u00e1p s\u01b0 - d\u1ecb b\u1ea3n ({} - {})",
+    "template_desc": "=================================\n\r\u10e6 Video Editor: ykuta\n\r\u10e6 Encode + Uploader: ykuta\n\r\u10e6 Effect: ykuta\n\r#ykuta (https://www.youtube.com/channel/UCzOSVpjPPbJqBdv0LNjFkgQ)\n\r=================================\n\r\n\r{}",
+    "category": 1,
+    "tags": "ykuta,truyenaudio,toanchucphapsu,diban",
+    "playlist": "PLmBofFz16wfpFxKoK43_r331cz4Y1ZV86",
+    "thumbnail_file": "D:\\others\\truyen_audio\\thumbnail.jfif"
+}
