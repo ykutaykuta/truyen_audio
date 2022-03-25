@@ -2,12 +2,13 @@ import argparse
 import json
 import re
 import time
+import traceback
 from pathlib import Path
-from time import sleep
 
 import chromedriver_autoinstaller
 from selenium import webdriver
 from selenium.common.exceptions import NoSuchElementException, ElementNotInteractableException
+from selenium.webdriver import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.remote.file_detector import LocalFileDetector
 from selenium.webdriver.remote.webdriver import WebDriver
@@ -20,7 +21,7 @@ import loggin
 
 class Context:
     wait_time = 60
-    sleep_time = 0.2
+    sleep_time = 3
     chapter_range = 5
 
     def __init__(self, base_dir: str):
@@ -55,7 +56,7 @@ class Context:
             file = Path(ele)
             if file.exists():
                 file.unlink()
-                time.sleep(0.2)
+                time.sleep(Context.sleep_time)
         # increase chapter
         self.cfg["begin"] = self.cfg["end"] + 1
         self.cfg["end"] += 5
@@ -67,7 +68,7 @@ def _wait_for_processing(driver):
     pattern = re.compile(r"(finished processing)|(processing hd.*)|(check.*)")
     last_progress = None
     while True:
-        sleep(5)
+        time.sleep(Context.sleep_time)
         current_progress = progress_label.get_attribute("textContent")
         if last_progress != current_progress:
             print(f'Current progress: {current_progress}')
@@ -79,12 +80,17 @@ def _wait_for_processing(driver):
 def _set_basic_settings(ctx: Context, driver: WebDriver):
     # Title
     title = str(ctx.cfg["template_title"]).format(ctx.cfg["begin"], ctx.cfg["end"])
-    title_input: WebElement = WebDriverWait(driver, 60).until(
+    title_input: WebElement = WebDriverWait(driver, ctx.wait_time).until(
         ec.element_to_be_clickable((By.XPATH, '//ytcp-social-suggestions-textbox[@label="Title"]//div[@id="textbox"]',))
     )
-    title_input.clear()
-    title_input.send_keys(title)
-    print("title was set")
+    for idx in range(5):
+        print(f"Current title: {title_input.text}")
+        if title_input.text == title:
+            break
+        title_input.clear()
+        title_input.send_keys(title)
+        time.sleep(Context.sleep_time)
+    print(f"Title '{title}' was set")
 
     # Descriptions
     with open(ctx.cfg["title_file"], "r", encoding="utf--8") as f:
@@ -128,44 +134,38 @@ def _set_advanced_settings(ctx: Context, driver: WebDriver):
     print("tags was set")
 
 
-def _set_endcard(ctx: Context, driver: WebDriver, start: int = 1) -> int:
+def _set_endcard(ctx: Context, driver: WebDriver):
     print("start of set endcard")
     WebDriverWait(driver, ctx.wait_time).until(ec.element_to_be_clickable(
         (By.ID, 'endscreens-button')
     )).click()
-    print("button 'add' was clicked")
+    print("button 'Add' was clicked")
 
-    WebDriverWait(driver, ctx.wait_time).until(ec.element_to_be_clickable(
-        (By.ID, 'import-endscreen-from-video-button')
-    )).click()
-    print('button "import from video" was clicked')
+    element_button: WebElement = driver.find_element(By.ID, 'add-element-menu-button')
+
+    element_button.click()
+    time.sleep(Context.sleep_time)
+    video_button: WebElement = driver.find_element(By.XPATH, "/html/body/ytcp-text-menu/tp-yt-paper-dialog/tp-yt-paper-listbox/tp-yt-paper-item[1]")
+    video_button.click()
+    time.sleep(Context.sleep_time)
+
+    element_button.click()
+    time.sleep(Context.sleep_time)
+    video_button: WebElement = driver.find_element(By.XPATH, "/html/body/ytcp-text-menu/tp-yt-paper-dialog/tp-yt-paper-listbox/tp-yt-paper-item[3]")
+    video_button.click()
+    time.sleep(Context.sleep_time)
+
+    element_button.click()
+    time.sleep(Context.sleep_time)
+    video_button: WebElement = driver.find_element(By.XPATH, "/html/body/ytcp-text-menu/tp-yt-paper-dialog/tp-yt-paper-listbox/tp-yt-paper-item[1]")
+    video_button.click()
+    time.sleep(Context.sleep_time)
 
     save_button: WebElement = driver.find_element(By.ID, 'save-button')
-    plugin_message: WebElement = driver.find_element(By.ID, 'plugin-message')
-    for i in range(start, ctx.wait_time):
-        try:
-            # Select endcard type from last video or first suggestion if no prev. video
-            WebDriverWait(driver, ctx.wait_time).until(ec.element_to_be_clickable(
-                (By.XPATH, f'//*[@id="dialog"]/div[2]/div/div/div/ytcp-entity-card[{i}]')
-            )).click()
-            sleep(1)
-
-            if plugin_message.get_attribute("textContent") == "Elements can only be placed within the last 20 seconds of the video":
-                WebDriverWait(driver, ctx.wait_time).until(ec.element_to_be_clickable(
-                    (By.ID, 'discard-button')
-                )).click()
-                return i + 1
-
-            if save_button.get_attribute("disabled") is None:
-                break
-        except (NoSuchElementException, ElementNotInteractableException):
-            print("Couldn't find endcard button. Retry in 3s!")
-            sleep(3)
-    print("endcard was selected")
     save_button.click()
     print("button 'Save' was clicked")
     print("endcard was set")
-    sleep(ctx.wait_time)
+    time.sleep(Context.wait_time)
     return 0
 
 
@@ -184,10 +184,7 @@ def upload_file(ctx: Context, driver: WebDriver):
     # Go to 'Video elements' tab
     WebDriverWait(driver, ctx.wait_time).until(ec.element_to_be_clickable((By.ID, "next-button"))).click()
     print("button 'Next' was clicked")
-    start = _set_endcard(ctx, driver)
-    if start != 0:
-        sleep(1)
-        _set_endcard(ctx, driver, start)
+    _set_endcard(ctx, driver)
 
     # Go to 'Visibility' tab
     WebDriverWait(driver, ctx.wait_time).until(ec.element_to_be_clickable((By.ID, "next-button"))).click()
@@ -202,12 +199,12 @@ def upload_file(ctx: Context, driver: WebDriver):
     )).click()
     print("'Public' was selected")
 
-    sleep(1)
+    time.sleep(Context.sleep_time)
     WebDriverWait(driver, ctx.wait_time).until(ec.element_to_be_clickable((By.ID, "done-button"))).click()
     print('button "Done" was clicked')
 
     # Wait for the dialog to disappear
-    sleep(5)
+    time.sleep(Context.sleep_time)
     print("Upload is complete")
 
 
@@ -239,7 +236,7 @@ def main():
     except Exception as e:
         driver.close()
         print(f"Failed to upload video with Exception '{e}'")
-        print("Context", ctx)
+        traceback.print_exc()
         exit(1)
     exit(0)
 
