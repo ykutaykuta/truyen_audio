@@ -20,13 +20,13 @@ class Context:
 
     def __init__(self, base_dir: str):
         # Constants
-        self.atempo = 1.2
+        self.atempo = 1.3
         self.volume = 2
-        self.pitch = 1.2
+        self.pitch = 1.1
         self.sr = 48000
-        self.ff_a_adjust = 'ffmpeg.exe -i "{{in_file}}" -af "aresample={sr},asetrate={sr}*{pitch},aresample={sr},atempo={atempo},volume={volume}" -ac 2 "{{out_file}}" -y'.format(
-            sr=self.sr, pitch=self.pitch, atempo=self.atempo, volume=self.volume
-        )
+        self.ff_a_adjust = 'ffmpeg.exe -i "{{in_file}}" ' \
+                           '-af "aresample={sr},asetrate={sr}*{pitch},aresample={sr},atempo={atempo},volume={volume}" ' \
+                           '-ac 2 "{{out_file}}" -y'.format(sr=self.sr, pitch=self.pitch, atempo=self.atempo, volume=self.volume)
         self.ff_concat = 'ffmpeg.exe -f concat -safe 0 -i "{}" -c copy "{}" -y'
         self.ff_gen_video = 'ffmpeg.exe -threads 4 -stream_loop -1 -i "{}" -i "{}" -map 0:v -map 1:a -c copy -shortest "{}" -y'
         self.ffprobe_time = 'ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "{}"'
@@ -216,6 +216,8 @@ def main():
     if rc != 0:
         exit(rc)
     title_file = ctx.text_dir.joinpath("titles.txt")
+    if title_file.exists():
+        title_file.unlink()
     final_video = ctx.audio_dir.joinpath(f"{begin}-{end}.mp4")
     audio_files: List[str] = list()
     text_files: List[str] = list()
@@ -225,7 +227,7 @@ def main():
         audio_file = ctx.audio_dir.joinpath(str(chapter) + ctx.audio_ext)
         if text_file.exists():
             with open(text_file, "r", encoding="utf-8") as f:
-                title = f.readline()
+                title = f.readline().rstrip('\n')
         else:
             title = crawl_and_save(manga, chapter, str(text_file))
         if not audio_file.exists():
