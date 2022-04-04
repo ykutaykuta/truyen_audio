@@ -113,7 +113,7 @@ def tts(ctx: Context, in_file: str, out_file: str) -> int:
         text_data = f.read()
     # preprocess 'text_data' and split into several 'sentences'
     text_data = text_data.translate({ord(i): '.' for i in '-"~*!\n'})
-    sentences = re.split("[,.:?]", text_data)
+    sentences = re.split("[.:?]", text_data)
     audio_files = list()
     for sentence in sentences:
         sentence = normalize_text(sentence)
