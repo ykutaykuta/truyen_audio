@@ -7,8 +7,6 @@ from pathlib import Path
 
 import chromedriver_autoinstaller
 from selenium import webdriver
-from selenium.common.exceptions import NoSuchElementException, ElementNotInteractableException
-from selenium.webdriver import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.remote.file_detector import LocalFileDetector
 from selenium.webdriver.remote.webdriver import WebDriver
@@ -23,6 +21,7 @@ class Context:
     wait_time = 60
     sleep_time = 3
     chapter_range = 5
+    use_thumbnail = False
 
     def __init__(self, base_dir: str):
         self.base_dir = Path(base_dir)
@@ -49,7 +48,7 @@ class Context:
             garbage.append(ele)
         for ele in self.cfg["audio_files"]:
             garbage.append(ele)
-        garbage.append(self.cfg["log_file"])
+        # garbage.append(self.cfg["log_file"])
         garbage.append(self.cfg["title_file"])
         garbage.append(self.cfg["final_video"])
         for ele in garbage:
@@ -116,11 +115,12 @@ def _set_basic_settings(ctx: Context, driver: WebDriver):
     print("marked video was not for kids")
 
     # Thumbnail
-    thumbnail_file = ctx.cfg["thumbnail_file"]
-    thumbnail_input: WebElement = driver.find_element(By.CSS_SELECTOR, "input#file-loader")
-    if thumbnail_file:
-        thumbnail_input.send_keys(thumbnail_file)
-        print("thumbnail was set")
+    if "thumbnail_file" in ctx.cfg and ctx.use_thumbnail:
+        thumbnail_file = ctx.cfg["thumbnail_file"]
+        thumbnail_input: WebElement = driver.find_element(By.CSS_SELECTOR, "input#file-loader")
+        if thumbnail_file:
+            thumbnail_input.send_keys(thumbnail_file)
+            print("thumbnail was set")
 
 
 def _set_advanced_settings(ctx: Context, driver: WebDriver):

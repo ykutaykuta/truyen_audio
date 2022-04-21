@@ -20,26 +20,28 @@ class Context:
 
     def __init__(self, base_dir: str):
         # Constants
-        self.atempo = 1.3
+        self.atempo = 1.2
         self.volume = 2
-        self.pitch = 1.1
+        self.pitch = 1.15
         self.sr = 48000
-        self.ff_a_adjust = 'ffmpeg.exe -i "{{in_file}}" ' \
+        self.ff_a_adjust = 'ffmpeg.exe -hwaccel auto -i "{{in_file}}" ' \
                            '-af "aresample={sr},asetrate={sr}*{pitch},aresample={sr},atempo={atempo},volume={volume}" ' \
-                           '-ac 2 "{{out_file}}" -y'.format(sr=self.sr, pitch=self.pitch, atempo=self.atempo, volume=self.volume)
-        self.ff_concat = 'ffmpeg.exe -f concat -safe 0 -i "{}" -c copy "{}" -y'
-        self.ff_gen_video = 'ffmpeg.exe -threads 4 -stream_loop -1 -i "{}" -i "{}" -map 0:v -map 1:a -c copy -shortest "{}" -y'
+                           '-c:a aac -ac 2 "{{out_file}}" -y'.format(sr=self.sr, pitch=self.pitch, atempo=self.atempo, volume=self.volume)
+        self.ff_a_concat = 'ffmpeg.exe -hwaccel auto -f concat -safe 0 -i "{}" -c copy "{}" -y'
+        self.ff_gen_video = 'ffmpeg.exe -hwaccel auto -stream_loop -1 -i "{}" -i "{}" -map 0:v -map 1:a -c copy -shortest "{}" -y'
+        self.ff_wt = 'ffmpeg.exe -i "{in_file}" -i "{logo_file}" -filter_complex ' \
+                     '"[1:v]scale=200:-1[logo],[0:v][logo]overlay=50:50,' \
+                     'drawtext=text=\'{text}\':x=200:y=600:fontfile=Halogen.ttf:fontsize=250:fontcolor=red:borderw=10:bordercolor=white:alpha=0.7" ' \
+                     '-c:v h264_qsv -c:a aac -ac 2 "{out_file}" -y'
         self.ffprobe_time = 'ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "{}"'
-        self.text_ext = ".txt"
-        self.audio_ext = ".mp3"
         # Generate folder and file path
         self.base_dir = Path(base_dir)
         self.config_file = self.base_dir.joinpath("config.json")
         self.text_dir = self.base_dir.joinpath("text")
         self.audio_dir = self.base_dir.joinpath("audio")
         self.log_file = self.base_dir.joinpath("log.log")
-        self.video_sample = self.audio_dir.joinpath('video_sample.mp4')
-        self.ykuta_audio = self.audio_dir.joinpath("ykuta.mp3")
+        self.video_sample = self.audio_dir.joinpath('video_sample.mkv')
+        self.ykuta_audio = self.audio_dir.joinpath("ykuta.mka")
         self.ykuta_text = self.text_dir.joinpath("ykuta.txt")
         # Some things that need to be cleaned up at the end
         self.garbage: List[Path] = list()
@@ -98,7 +100,7 @@ def prepare(ctx: Context) -> int:
             text_data = f.read()
             audio_data = gTTS(text_data, lang='vi')
             time.sleep(1)
-            audio_file = create_file_name(ctx, str(ctx.audio_dir), ctx.audio_ext)
+            audio_file = create_file_name(ctx, str(ctx.audio_dir), ".mka")
             audio_data.save(audio_file)
             cmd = ctx.ff_a_adjust.format(in_file=audio_file, out_file=ctx.ykuta_audio)
             rc = do_cmd(cmd)
@@ -113,13 +115,14 @@ def tts(ctx: Context, in_file: str, out_file: str) -> int:
         text_data = f.read()
     # preprocess 'text_data' and split into several 'sentences'
     text_data = text_data.translate({ord(i): '.' for i in '-"~*!\n'})
+    logging.info(text_data)
     sentences = re.split("[.:?]", text_data)
     audio_files = list()
     for sentence in sentences:
         sentence = normalize_text(sentence)
         if len(sentence) == 0:
             continue
-        audio_file = create_file_name(ctx, str(ctx.audio_dir), ctx.audio_ext)
+        audio_file = create_file_name(ctx, str(ctx.audio_dir), ".mka")
         audio_data = gTTS(sentence, lang="vi")
         audio_data.GOOGLE_TTS_MAX_CHARS = 200
         time.sleep(1)
@@ -129,12 +132,12 @@ def tts(ctx: Context, in_file: str, out_file: str) -> int:
         except Exception as e:
             logging.error(f"Error '{e}' when try to tts '{sentence}. Skip to next")
             continue
-    files = create_file_name(ctx, str(ctx.text_dir), ctx.text_ext)
+    files = create_file_name(ctx, str(ctx.text_dir), ".txt")
     with open(files, "w", encoding="utf-8") as f:
         for audio_file in audio_files:
             f.write(f"file '{audio_file}'\n")
-    tmp_file = create_file_name(ctx, str(ctx.audio_dir), ctx.audio_ext)
-    cmd = ctx.ff_concat.format(files, tmp_file)
+    tmp_file = create_file_name(ctx, str(ctx.audio_dir), ".mka")
+    cmd = ctx.ff_a_concat.format(files, tmp_file)
     rc = do_cmd(cmd)
     if rc != 0:
         return rc
@@ -160,17 +163,23 @@ def crawl_and_save(manga: str, chapter: int, out_file: str) -> Optional[str]:
 
 
 def gen_video(ctx: Context, audio_files: list, final_video: str) -> int:
-    files = create_file_name(ctx, str(ctx.text_dir), ctx.text_ext)
+    files = create_file_name(ctx, str(ctx.text_dir), ".txt")
     with open(files, "w", encoding="utf-8") as f:
         f.write(f"file '{ctx.ykuta_audio}'\n")
         for audio_file in audio_files:
             f.write(f"file '{audio_file}'\n")
-    final_audio = create_file_name(ctx, str(ctx.audio_dir), ctx.audio_ext)
-    cmd = ctx.ff_concat.format(files, final_audio)
+    final_audio = create_file_name(ctx, str(ctx.audio_dir), ".mka")
+    cmd = ctx.ff_a_concat.format(files, final_audio)
     rc = do_cmd(cmd)
     if rc != 0:
         return rc
-    cmd = ctx.ff_gen_video.format(ctx.video_sample, final_audio, final_video)
+    tmp_video = create_file_name(ctx, str(ctx.audio_dir), ".mkv")
+    text = f'{ctx.cfg["begin"]} - {ctx.cfg["end"]}'
+    cmd = ctx.ff_gen_video.format(ctx.video_sample, final_audio, tmp_video)
+    rc = do_cmd(cmd)
+    if rc != 0:
+        return rc
+    cmd = ctx.ff_wt.format(in_file=tmp_video, logo_file=ctx.cfg["logo_file"], text=text, out_file=final_video)
     rc = do_cmd(cmd)
     if rc != 0:
         return rc
@@ -180,7 +189,7 @@ def gen_video(ctx: Context, audio_files: list, final_video: str) -> int:
 def prepare_log(ctx: Context):
     fh = logging.FileHandler(
         filename=str(ctx.log_file),
-        mode="a",
+        mode="w",
         encoding="utf-8"
     )
     logging.basicConfig(
@@ -218,13 +227,13 @@ def main():
     title_file = ctx.text_dir.joinpath("titles.txt")
     if title_file.exists():
         title_file.unlink()
-    final_video = ctx.audio_dir.joinpath(f"{begin}-{end}.mp4")
+    final_video = ctx.audio_dir.joinpath(f"{begin}-{end}.mkv")
     audio_files: List[str] = list()
     text_files: List[str] = list()
     duration = 0.0
     for chapter in range(begin, end + 1):
-        text_file = ctx.text_dir.joinpath(str(chapter) + ctx.text_ext)
-        audio_file = ctx.audio_dir.joinpath(str(chapter) + ctx.audio_ext)
+        text_file = ctx.text_dir.joinpath(str(chapter) + ".txt")
+        audio_file = ctx.audio_dir.joinpath(str(chapter) + ".mka")
         if text_file.exists():
             with open(text_file, "r", encoding="utf-8") as f:
                 title = f.readline().rstrip('\n')
