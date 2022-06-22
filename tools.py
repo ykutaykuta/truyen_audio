@@ -1,4 +1,6 @@
 import json
+import logging
+import subprocess
 from typing import Tuple
 
 import requests
@@ -9,12 +11,23 @@ replace_dicts = {
     b'\xe2\x80\x94'.decode("utf-8"): " ",
 }
 
+end_string = "???"
+
 annotation_pairs = [
     ("(", ")"),
     ("[", "]"),
     ("{", "}"),
     (b'\xe3\x80\x90'.decode("utf-8"), b'\xe3\x80\x91'.decode("utf-8")),
 ]
+
+
+def trace_func(func):
+    def new_func(*args, **kwargs):
+        print("Begin of function {}".format(func.__name__))
+        ret = func(*args, **kwargs)
+        print("End of function {}".format(func.__name__))
+        return ret
+    return new_func
 
 
 def __replace_str(instr: str):
@@ -86,3 +99,15 @@ def crawl_toanchucphapsudiban(chapter) -> Tuple[str, str]:
                     break
             content += str(ele)
     return title, content
+
+
+def do_cmd(cmd: str) -> int:
+    logging.info(cmd)
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True, shell=True)
+    while True:
+        output = p.stdout.readline()
+        if output == '' and p.poll() is not None:
+            break
+        logging.info(output.strip())
+    rc = p.poll()
+    return rc

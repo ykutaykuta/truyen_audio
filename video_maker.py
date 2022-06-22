@@ -1,8 +1,6 @@
 import argparse
 import datetime
-import logging
 import re
-import subprocess
 import time
 from pathlib import Path
 from typing import List, Optional
@@ -10,6 +8,7 @@ from typing import List, Optional
 from gtts import gTTS
 
 from tools import *
+from video_random import VideoRandom
 
 
 class Context:
@@ -39,10 +38,12 @@ class Context:
         self.config_file = self.base_dir.joinpath("config.json")
         self.text_dir = self.base_dir.joinpath("text")
         self.audio_dir = self.base_dir.joinpath("audio")
+        self.image_dir = self.base_dir.joinpath("image")
         self.log_file = self.base_dir.joinpath("log.log")
         self.video_sample = self.audio_dir.joinpath('video_sample.mkv')
         self.ykuta_audio = self.audio_dir.joinpath("ykuta.mka")
         self.ykuta_text = self.text_dir.joinpath("ykuta.txt")
+        self.v_random: VideoRandom = VideoRandom(str(self.image_dir))
         # Some things that need to be cleaned up at the end
         self.garbage: List[Path] = list()
         # Others
@@ -56,28 +57,21 @@ class Context:
         with open(str(self.config_file), "w", encoding="utf-8") as f:
             f.write(json.dumps(self.cfg, indent=4))
 
+    @trace_func
     def cleanup(self):
         for file in self.garbage:
             if file.exists():
                 file.unlink()
         self.garbage.clear()
 
+    @trace_func
+    def renew_video_sample(self) -> int:
+        return self.v_random.gen_random_video(str(self.video_sample))
+
 
 def time_to_string(seconds: float) -> str:
     ret = str(datetime.timedelta(seconds=int(seconds)))
     return ret
-
-
-def do_cmd(cmd: str) -> int:
-    logging.info(cmd)
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True, shell=True)
-    while True:
-        output = p.stdout.readline()
-        if output == '' and p.poll() is not None:
-            break
-        logging.info(output.strip())
-    rc = p.poll()
-    return rc
 
 
 def get_audio_duration(ctx: Context, in_file: str) -> float:
@@ -110,9 +104,12 @@ def prepare(ctx: Context) -> int:
 
 
 # read text from 'in_file', do text to speech and save to 'out_file'
+@trace_func
 def tts(ctx: Context, in_file: str, out_file: str) -> int:
     with open(in_file, "r", encoding="utf-8") as f:
         text_data = f.read()
+    if not text_data.endswith(end_string):
+        return 1
     # preprocess 'text_data' and split into several 'sentences'
     text_data = text_data.translate({ord(i): '.' for i in '-"~*!\n'})
     logging.info(text_data)
@@ -150,6 +147,7 @@ def tts(ctx: Context, in_file: str, out_file: str) -> int:
 
 # crawl data for 'chapter' and save content into 'out_file', the title will be returned
 # 'manga' specify crawl function
+@trace_func
 def crawl_and_save(manga: str, chapter: int, out_file: str) -> Optional[str]:
     crawl = Context.crawlers.get(manga)
     if not crawl:
@@ -162,7 +160,13 @@ def crawl_and_save(manga: str, chapter: int, out_file: str) -> Optional[str]:
     return title
 
 
+@trace_func
 def gen_video(ctx: Context, audio_files: list, final_video: str) -> int:
+    # renew sample video first
+    rc = ctx.renew_video_sample()
+    if rc != 0:
+        return rc
+
     files = create_file_name(ctx, str(ctx.text_dir), ".txt")
     with open(files, "w", encoding="utf-8") as f:
         f.write(f"file '{ctx.ykuta_audio}'\n")
@@ -213,6 +217,7 @@ def parse_arguments():
     return parser.parse_args()
 
 
+@trace_func
 def main():
     args = parse_arguments()
     ctx = Context(args.base_dir)
@@ -228,26 +233,38 @@ def main():
     if title_file.exists():
         title_file.unlink()
     final_video = ctx.audio_dir.joinpath(f"{begin}-{end}.mkv")
-    audio_files: List[str] = list()
+
+    # loop crawl text
     text_files: List[str] = list()
-    duration = 0.0
     for chapter in range(begin, end + 1):
         text_file = ctx.text_dir.joinpath(str(chapter) + ".txt")
         audio_file = ctx.audio_dir.joinpath(str(chapter) + ".mka")
-        if text_file.exists():
-            with open(text_file, "r", encoding="utf-8") as f:
-                title = f.readline().rstrip('\n')
-        else:
+        if not text_file.exists():
             title = crawl_and_save(manga, chapter, str(text_file))
+        text_files.append(str(text_file))
+
+    # loop text to speech
+    audio_files: List[str] = list()
+    for chapter in range(begin, end + 1):
+        text_file = ctx.text_dir.joinpath(str(chapter) + ".txt")
+        audio_file = ctx.audio_dir.joinpath(str(chapter) + ".mka")
         if not audio_file.exists():
             rc = tts(ctx, str(text_file), str(audio_file))
             if rc != 0:
                 exit(rc)
+        audio_files.append(str(audio_file))
+
+    # loop write title
+    duration = 0.0
+    for chapter in range(begin, end + 1):
+        text_file = ctx.text_dir.joinpath(str(chapter) + ".txt")
+        audio_file = ctx.audio_dir.joinpath(str(chapter) + ".mka")
+        with open(text_file, "r", encoding="utf-8") as f:
+            title = f.readline().rstrip('\n')
         duration_str = time_to_string(duration)
         write_append(f"{duration_str} {title}\n", str(title_file))
         duration += get_audio_duration(ctx, str(audio_file))
-        text_files.append(str(text_file))
-        audio_files.append(str(audio_file))
+
     rc = gen_video(ctx, audio_files, str(final_video))
     if rc != 0:
         exit(rc)

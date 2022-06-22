@@ -21,7 +21,7 @@ class Context:
     wait_time = 60
     sleep_time = 3
     chapter_range = 5
-    use_thumbnail = False
+    use_thumbnail = True
 
     def __init__(self, base_dir: str):
         self.base_dir = Path(base_dir)
@@ -195,7 +195,7 @@ def upload_file(ctx: Context, driver: WebDriver):
     _wait_for_processing(driver)
 
     WebDriverWait(driver, ctx.wait_time).until(ec.element_to_be_clickable(
-        (By.XPATH, '//tp-yt-paper-radio-button[@name="PUBLIC"]')
+        (By.XPATH, '//tp-yt-paper-radio-button[@name="PRIVATE"]')
     )).click()
     print("'Public' was selected")
 
