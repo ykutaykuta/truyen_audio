@@ -107,7 +107,7 @@ def prepare(ctx: Context) -> int:
 @trace_func
 def tts(ctx: Context, in_file: str, out_file: str) -> int:
     with open(in_file, "r", encoding="utf-8") as f:
-        text_data = f.read()
+        text_data = f.read().strip()
     if not text_data.endswith(end_string):
         return 1
     # preprocess 'text_data' and split into several 'sentences'

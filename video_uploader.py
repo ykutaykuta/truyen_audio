@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import re
 import time
 import traceback
@@ -57,8 +58,8 @@ class Context:
                 file.unlink()
                 time.sleep(Context.sleep_time)
         # increase chapter
-        self.cfg["begin"] = self.cfg["end"] + 1
-        self.cfg["end"] += 5
+        self.cfg["begin"] += self.cfg["end"] + 1
+        self.cfg["end"] = self.cfg["begin"] + Context.chapter_range - 1
 
 
 def _wait_for_processing(driver):
@@ -140,6 +141,7 @@ def _set_endcard(ctx: Context, driver: WebDriver):
         (By.ID, 'endscreens-button')
     )).click()
     print("button 'Add' was clicked")
+    time.sleep(Context.sleep_time)
 
     element_button: WebElement = driver.find_element(By.ID, 'add-element-menu-button')
 
@@ -219,7 +221,9 @@ def main():
     args = parse_arguments()
     ctx: Context = Context(args.base_dir)
     ctx.read_config()
-    driver = webdriver.Chrome()
+    options = webdriver.ChromeOptions()
+    # options.add_argument("user-data-dir=C:\\Users\\{}\\Documents\\User Data".format(os.getlogin()))
+    driver = webdriver.Chrome(options=options)
     driver.set_window_rect(0, 0, 1920, 1080)
     loggin.login_using_cookie_file(driver, str(ctx.cookies))
     driver.get("https://www.youtube.com")
